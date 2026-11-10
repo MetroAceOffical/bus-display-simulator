@@ -1,0 +1,8 @@
+.edge-test-profile/
+node_modules/
+__pycache__/
+*.pyc
+tests/ui-standalone.html
+tests/ui-v3-check.html
+tests/standalone.html
+tests/browser-output.txt
