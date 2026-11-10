@@ -1,17 +1,26 @@
-import { manualSignature, hitDot } from './manual-dots.js?v=v3-16';
+import { manualSignature, hitDot } from './manual-dots.js?v=v3-36';
 import { rulerMarks, clampZoom } from './zoom.js';
 import { outputFilename } from './output-settings.js';
-import { measureSpacedText, drawSpacedText } from './text-layout.js?v=v3-16';
-import { makePreset, makeTemplate, TEMPLATES, makeRegion, regionSize, gridOffset, validateLayout, snapPosition, seamWarnings, previewSeamBridges, parseProject, resizeForSpacing, resizeFromCorner, pasteIntoSpace, sceneBounds, exportRegions, LIMIT } from './layout.js?v=v3-21';
-import { renderProject, fonts } from './render-project.js?v=v3-16';
-import { validateBitmapFont, resizeGlyph, flipGlyph, translateGlyph, drawBitmapText, measureBitmapText } from './bitmap-font.js';
+import { measureSpacedText, drawSpacedText } from './text-layout.js?v=v3-35';
+import { makePreset, makeTemplate, TEMPLATES, makeRegion, regionSize, gridOffset, validateLayout, snapPosition, seamWarnings, previewSeamBridges, parseProject, resizeForSpacing, resizeFromCorner, pasteIntoSpace, sceneBounds, exportRegions, LIMIT } from './layout.js?v=v3-37';
+import { renderProject, fonts } from './render-project.js?v=v3-37';
+import { validateBitmapFont, resizeGlyph, flipGlyph, translateGlyph, drawBitmapText, measureBitmapText } from './bitmap-font.js?v=v3-35';
 import { administrativeDivisions } from './administrative-divisions.js?v=v3-22';
 import { mapProvinces, mapCities } from './map-outlines.js?v=v3-22';
 
 let project=makePreset(), selected=project.regions[0].id, drag=null;
 let templateBaseline=JSON.stringify(project), activeTemplate='124', pendingTemplate=null;
-let bitmapFonts=readBitmapFonts(), bitmapSelected=bitmapFonts[0]?.id||'', bitmapChar='0', bitmapStroke=null, bitmapDrag=null, bitmapCopyUndo=null;
+let bitmapFonts=readBitmapFonts(), bitmapSelected=bitmapFonts[0]?.id||'', bitmapWorking=bitmapFonts[0]?structuredClone(bitmapFonts[0]):null, bitmapChar='0', bitmapStroke=null, bitmapDrag=null, bitmapCopyUndo=null;
 let bundledMeiHeiState='loading',bitmapMultiMode=false;
+const pixelFonts={fzpixel12:['DisplayPixel12','方正像素 12'],fzpixel15:['DisplayPixel15','方正像素 15'],fzpixel18:['DisplayPixel18','方正像素 18'],fzpixel24:['DisplayPixel24','方正像素 24'],fzpixelduoba:['DisplayPixelDuoba','多巴胺像素体']};
+const pixelFontStates={};
+function ensurePixelFonts(regions){
+  for(const id of new Set(regions.map(r=>r.font))){
+    if(!pixelFonts[id] || pixelFontStates[id])continue;
+    pixelFontStates[id]='loading';
+    document.fonts.load(`16px "${pixelFonts[id][0]}"`).then(faces=>{pixelFontStates[id]=faces.length?'ready':'error';render();refreshTextStylePreview();updateTemplates();}).catch(()=>{pixelFontStates[id]='error';render();});
+  }
+}
 const bitmapBatchSelected=new Set();
 const bitmapHistories=new Map();let bitmapStrokeBefore=null;
 let viewBounds=sceneBounds(project);
@@ -91,6 +100,7 @@ function setManualMode(value){
 for(const id of ['preview-manual-dots','floating-manual-dots'])$('#'+id).addEventListener('click',()=>setManualMode(!manualMode));
 $('#manual-dots-clear').addEventListener('click',()=>{manualDots.clear();manualSignatures.clear();render();});
 function render(view=project) {
+  ensurePixelFonts(view.regions);
   viewBounds=sceneBounds(view);
   const preview=previewLayout(view,viewBounds);manualDotStates=new Map();const issues=renderProject(canvas,preview,bitmapFonts,validManualDots(view),manualMode?manualDotStates:null);updateManualStatus();
   seamBackdrop.width=canvas.width;seamBackdrop.height=canvas.height;const seamContext=seamBackdrop.getContext('2d');
@@ -118,23 +128,25 @@ function render(view=project) {
     }
   }
   updateRulerVisibility();
-  const messages=issues.map(i=>i.name+'：'+(i.offsetClamped?`文字已到分区边缘，实际偏移为 ${i.x}, ${i.y} 格。`:i.lowResolution?'点阵分辨率过低，文字可能难以辨认；可增加行列数或减少文字。':i.multiline?'多行文字已缩放以适应分区。':'文字已缩放以适应分区。'));
+  const messages=issues.map(i=>i.name+'：'+(i.offsetClamped?`文字已到分区边缘，实际偏移为 ${i.x}, ${i.y} 格。`:i.lowResolution?'点阵分辨率过低，文字可能难以辨认；可增加行列数或减少文字。':i.compressed?'文字已自动压缩以适应分区。':'文字超出分区的部分不会显示。'));
   const seams=seamWarnings(view.regions.find(r=>r.id===selected),view);if(seams.length)messages.push(`与“${seams.join('、')}”的接缝留白过大，无法在不重叠的情况下对齐灯珠；可调整分区尺寸或灯珠间距。`);
   if(project.regions.some(r=>r.font==='custom')&&!loadedFont) messages.push('自定义字体未加载，请在本设备重新选择字体文件。');
   if(project.regions.some(r=>r.bitmapFontId && !bitmapFonts.some(f=>f.id===r.bitmapFontId)))messages.push('有分区使用的点阵字库未加载，请导入原字库；当前使用设备字体。');
   const needsMeiHei=project.regions.some(r=>r.font==='fzmeihei');
   if(needsMeiHei && bundledMeiHeiState!=='ready')messages.push(bundledMeiHeiState==='loading'?'正在加载方正美黑，请稍候。':'方正美黑字体文件加载失败，请检查项目中的字体文件。');
-  $('#quick-export').disabled=needsMeiHei && bundledMeiHeiState!=='ready';
+  const requiredPixels=[...new Set(project.regions.map(r=>r.font))].filter(id=>pixelFonts[id] && pixelFontStates[id]!=='ready');
+  for(const id of requiredPixels)messages.push(pixelFontStates[id]==='error'?`${pixelFonts[id][1]}加载失败，请检查字体文件。`:`正在加载${pixelFonts[id][1]}，请稍候。`);
+  $('#quick-export').disabled=(needsMeiHei && bundledMeiHeiState!=='ready') || requiredPixels.length>0;
   message(messages.join(' '));
   scheduleFloating();
 }
-const fontOptions=[['song','宋体 / 衬线'],['hei','黑体 / 无衬线'],['kai','楷体'],['fang','仿宋'],['deng','等线'],['yahei','微软雅黑'],['youyuan','幼圆'],['stxihei','华文细黑'],['stzhongsong','华文中宋'],['fzyaoti','方正姚体'],['fzmeihei','方正美黑简体'],['arial','Arial'],['arialn','Arial Narrow'],['digits','窄体数字 / Arial'],['custom','用户加载的字体']];
+const fontOptions=[['song','宋体 / 衬线'],['hei','黑体 / 无衬线'],['kai','楷体'],['fang','仿宋'],['deng','等线'],['yahei','微软雅黑'],['youyuan','幼圆'],['stxihei','华文细黑'],['stzhongsong','华文中宋'],['fzyaoti','方正姚体'],['fzmeihei','方正美黑简体'],...Object.entries(pixelFonts).map(([id,[,name]])=>[id,name]),['arial','Arial'],['arialn','Arial Narrow'],['digits','窄体数字 / Arial'],['custom','用户加载的字体']];
 const sections=[
   ['内容与文字',[
     ['name','名称','text'],['text','显示文字','textarea'],
     ['font','设备字体','select',fontOptions],['bitmapFontId','点阵字库','bitmap-font'],['size','字号（点阵格）','number'],['textScaleX','文字横向缩放（%）','number'],['textScaleY','文字纵向缩放（%）','number'],['textOffsetX','文字水平偏移（格）','number'],['textOffsetY','文字垂直偏移（格）','number'],['textSpacing','字符间距（格）','number'],
     ['align','水平对齐','select',[['left','左对齐'],['center','居中'],['right','右对齐']]],
-    ['bold','加粗','check'],['italic','倾斜','check']]],
+    ['bold','加粗','check'],['autoFit','自动压缩','check'],['italic','倾斜','check']]],
   ['位置与点阵',[
     ['x','横坐标 X（px）','number'],['y','纵坐标 Y（px）','number'],
     ['cols','列数','number'],['rows','行数','number']]],
@@ -244,18 +256,19 @@ function textStylePreview(region,multi) {
   const font=`${region.italic?'italic ':''}${region.bold?'bold ':''}${region.size}px ${fonts[region.font]||'sans-serif'}`;
   const spacing=region.textSpacing??(bitmap?region.bitmapSpacing:undefined);
   ctx.font=font;ctx.textBaseline='middle';
-  const metrics=bitmap?measureBitmapText(text,bitmap,region.size,char=>ctx.measureText(char),spacing):spacing?measureSpacedText(text,char=>ctx.measureText(char),spacing):ctx.measureText(text);
+  const scaleX=(region.textScaleX??100)/100,scaleY=(region.textScaleY??100)/100;
+  const metrics=bitmap?measureBitmapText(text,bitmap,region.size,char=>ctx.measureText(char),spacing,scaleX,scaleY):spacing?measureSpacedText(text,char=>ctx.measureText(char),spacing):ctx.measureText(text);
   const left=Math.min(0,-(metrics.actualBoundingBoxLeft||0)),right=Math.max(metrics.width,metrics.actualBoundingBoxRight||0);
   const logicalWidth=Math.max(1,right-left+4),logicalHeight=Math.max(region.size*1.3,(metrics.actualBoundingBoxAscent||0)+(metrics.actualBoundingBoxDescent||0)+4);
   const resolution=Math.min(2,2048/logicalWidth,1024/logicalHeight);
   canvas.width=Math.max(1,Math.ceil(logicalWidth*resolution));canvas.height=Math.max(1,Math.ceil(logicalHeight*resolution));
   ctx.font=font;ctx.textBaseline='middle';ctx.fillStyle=getComputedStyle(document.documentElement).getPropertyValue('--ui-text').trim()||'#23342b';
   ctx.setTransform(resolution,0,0,resolution,(2-left)*resolution,canvas.height/2);
-  if(bitmap)drawBitmapText(ctx,text,bitmap,region.size,spacing);
+  if(bitmap)drawBitmapText(ctx,text,bitmap,region.size,spacing,scaleX,scaleY);
   else if(spacing)drawSpacedText(ctx,text,spacing);
   else ctx.fillText(text,0,0);
-  const horizontalScale=(bitmap?1:region.route?0.68:1)*(region.textScaleX??100)/100;
-  canvas.style.width=`${canvas.width*horizontalScale}px`;canvas.style.height=`${canvas.height*(region.textScaleY??100)/100}px`;
+  const horizontalScale=bitmap?1:(region.route?0.68:1)*scaleX;
+  canvas.style.width=`${canvas.width*horizontalScale}px`;canvas.style.height=`${canvas.height*(bitmap?1:scaleY)}px`;
   sample.style.translate=`${(region.textOffsetX??0)*resolution}px ${(region.textOffsetY??0)*resolution}px`;sample.append(canvas);
   if(resolution<2)detail.textContent+=' · 示意已缩小';
   surface.append(sample);frame.append(surface);box.append(head,detail,frame);return box;
@@ -533,7 +546,7 @@ function updateTemplates() {
   if(inspected)for(const [key,label] of templateFields){const dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=label;dd.textContent=templateValue(inspected,key)||'未填写';detailFields.append(dt,dd);}
   const logo=validTemplateLogo(inspected?.logo)?inspected.logo:'';$('#template-detail-logo-wrap').hidden=!inspected;$('#template-detail-logo').hidden=!logo;$('#template-detail-logo-empty').hidden=!!logo;if(logo)$('#template-detail-logo').src=logo;else $('#template-detail-logo').removeAttribute('src');
   $('#template-detail-source').hidden=!inspected?.source;if(inspected?.source)$('#template-detail-source').href=inspected.source;
-  if(inspected)renderProject(detail,templatePreview||{...inspectedProject,width:1,height:1,regions:[]},bitmapFonts);else detail.getContext('2d').clearRect(0,0,detail.width,detail.height);
+  if(inspected){ensurePixelFonts(inspectedProject.regions);renderProject(detail,templatePreview||{...inspectedProject,width:1,height:1,regions:[]},bitmapFonts);}else detail.getContext('2d').clearRect(0,0,detail.width,detail.height);
   const active=getTemplate(activeTemplate);
   $('#template-status').textContent=active ? '当前：'+active.name : '当前：未关联模板';
   $('#template-update').disabled=!active;$('#template-delete').disabled=!active;
@@ -772,7 +785,7 @@ setupZoom(previewWrap,setPreviewZoom,()=>previewZoom,()=>{panDrag=null;cancelMan
 setupZoom(floatingViewport,setFloatingZoom,()=>floatingZoom,()=>{floatingPanDrag=null;cancelManualStroke(floatingStage);floatingViewport.classList.remove('panning');if(drag?.surface===floatingStage){drag=null;render();}});
 setupZoom(glyphWrap,setGlyphZoom,()=>glyphZoom,()=>{
   glyphPanDrag=null;glyphWrap.classList.remove('panning');
-  if(bitmapStrokeBefore){const before=bitmapStrokeBefore;bitmapStroke=null;bitmapStrokeBefore=null;saveBitmapFonts(bitmapFonts.map(f=>f.id===before.id?before:f));refreshBitmapEditor();controls();globalControls();render();}
+  if(bitmapStrokeBefore){const before=bitmapStrokeBefore;bitmapStroke=null;bitmapStrokeBefore=null;bitmapWorking=before;refreshBitmapEditor();}
 });
 glyphWrap.addEventListener('pointerdown',e=>{
   if(e.defaultPrevented || e.target.closest('.bitmap-cell') || !['mouse','touch'].includes(e.pointerType) || e.button!==0)return;
@@ -903,7 +916,10 @@ function saveBitmapFonts(fonts) {
   try{localStorage.setItem(BITMAP_STORAGE,JSON.stringify(fonts));bitmapFonts=fonts;return true;}
   catch{$('#bitmap-status').textContent='保存失败，请检查浏览器本地存储空间或权限。';return false;}
 }
-function selectedBitmap(){return bitmapFonts.find(f=>f.id===bitmapSelected);}
+function selectedBitmap(){return bitmapWorking;}
+function bitmapHasUnsavedChanges(){const font=selectedBitmap();if(!font)return false;const saved=bitmapFonts.find(item=>item.id===font.id);return !saved || JSON.stringify(saved)!==JSON.stringify(font);}
+function discardBitmapChanges(){if(!bitmapHasUnsavedChanges())return true;if(!confirm('字库有未保存的修改，放弃这些修改吗？'))return false;if(bitmapSelected)bitmapHistories.delete(bitmapSelected);return true;}
+function selectSavedBitmap(id){bitmapSelected=id;const font=bitmapFonts.find(item=>item.id===id);bitmapWorking=font?clone(font):null;bitmapChar='';bitmapCopyUndo=null;bitmapMultiMode=false;bitmapBatchSelected.clear();}
 function bitmapHistory() {
   if(!bitmapSelected)return null;
   if(!bitmapHistories.has(bitmapSelected))bitmapHistories.set(bitmapSelected,{undo:[],redo:[]});
@@ -919,10 +935,9 @@ function recordBitmapHistory(before) {
 function applyBitmapHistory(direction) {
   const history=bitmapHistory(),from=history?.[direction],to=history?.[direction==='undo'?'redo':'undo'],currentFont=selectedBitmap();
   if(!from?.length || !currentFont)return false;
-  const previous=from[from.length-1],next=clone(bitmapFonts),index=next.findIndex(font=>font.id===bitmapSelected);
-  next[index]=clone(previous);if(!saveBitmapFonts(next))return false;
-  from.pop();to.push(clone(currentFont));bitmapCopyUndo=null;refreshBitmapEditor();controls();globalControls();render();
-  $('#bitmap-status').textContent=direction==='undo'?'已撤销上一步字库修改。':'已重做字库修改。';return true;
+  const previous=from[from.length-1];bitmapWorking=clone(previous);
+  from.pop();to.push(clone(currentFont));bitmapCopyUndo=null;refreshBitmapEditor();
+  $('#bitmap-status').textContent=direction==='undo'?'已撤销上一步字库修改，请保存以保留。':'已重做字库修改，请保存以保留。';return true;
 }
 function updateBitmapBatchControls() {
   const count=bitmapBatchSelected.size,action=$('#bitmap-multi-action'),label=!bitmapMultiMode?'进入多选':count?'删除选中字符':'返回';
@@ -963,13 +978,14 @@ function renderBitmapGlyphList(font,chars){
 }
 function refreshBitmapEditor() {
   const select=$('#bitmap-font-select');select.replaceChildren();
-  if(!bitmapFonts.length){const o=document.createElement('option');o.value='';o.textContent='请先新建或导入字库';select.append(o);}
-  for(const f of bitmapFonts){const o=document.createElement('option');o.value=f.id;o.textContent=f.name;select.append(o);}
+  if(!bitmapFonts.length && !bitmapWorking){const o=document.createElement('option');o.value='';o.textContent='请先新建或导入字库';select.append(o);}
+  for(const f of bitmapFonts){const o=document.createElement('option');o.value=f.id;o.textContent=f.id===bitmapSelected?selectedBitmap().name+(bitmapHasUnsavedChanges()?'（未保存）':''):f.name;select.append(o);}
+  if(bitmapWorking && !bitmapFonts.some(f=>f.id===bitmapSelected)){const o=document.createElement('option');o.value=bitmapSelected;o.textContent=bitmapWorking.name+'（未保存）';select.append(o);}
   select.value=bitmapSelected;const font=selectedBitmap(), chars=font?Object.keys(font.glyphs):[];
   if(!chars.includes(bitmapChar))bitmapChar=chars[0]||'';
   for(const char of bitmapBatchSelected)if(!chars.includes(char))bitmapBatchSelected.delete(char);
   renderBitmapGlyphList(font,chars);
-  for(const id of ['bitmap-rename-font','bitmap-export-font','bitmap-delete-font','bitmap-add-glyph'])$('#'+id).disabled=!font;
+  for(const id of ['bitmap-save-font','bitmap-rename-font','bitmap-export-font','bitmap-delete-font','bitmap-add-glyph'])$('#'+id).disabled=!font;
   const glyph=font?.glyphs[bitmapChar];for(const id of ['bitmap-resize','bitmap-clear','bitmap-flip-horizontal','bitmap-flip-vertical','bitmap-move-up','bitmap-move-down','bitmap-move-left','bitmap-move-right'])$('#'+id).disabled=!glyph;
   updateBitmapBatchControls();
   $('#bitmap-undo-copy').disabled=!bitmapCopyUndo || bitmapCopyUndo.fontId!==bitmapSelected;
@@ -979,13 +995,13 @@ function refreshBitmapEditor() {
   for(let y=0;y<glyph.height;y++)for(let x=0;x<glyph.width;x++){const b=document.createElement('button');b.type='button';b.tabIndex=x===0 && y===0?0:-1;b.className='bitmap-cell';b.dataset.x=x;b.dataset.y=y;b.setAttribute('aria-label',`第 ${y+1} 行第 ${x+1} 列`);b.setAttribute('aria-pressed',String(glyph.rows[y][x]==='1'));grid.append(b);}
 }
 function changeBitmap(change,{redraw=true,record=true}={}) {
-  const before=clone(selectedBitmap()),next=clone(bitmapFonts),font=next.find(f=>f.id===bitmapSelected);if(!font)return false;
+  const currentFont=selectedBitmap();if(!currentFont)return false;const before=clone(currentFont),font=clone(currentFont);
   change(font);if(!validateBitmapFont(font)){ $('#bitmap-status').textContent='字模参数无效。';return false;}
   if(JSON.stringify(before)===JSON.stringify(font))return true;
-  if(!saveBitmapFonts(next))return false;
+  bitmapWorking=font;
   if(record)recordBitmapHistory(before);
   bitmapCopyUndo=null;$('#bitmap-undo-copy').disabled=true;
-  $('#bitmap-status').textContent='已保存到本机浏览器。';if(redraw)refreshBitmapEditor();controls();globalControls();render();return true;
+  $('#bitmap-status').textContent='字库有未保存的修改。';if(redraw)refreshBitmapEditor();return true;
 }
 function symbolButtons(region,multi) {
   const wrap=document.createElement('div');wrap.className='symbol-buttons';
@@ -995,9 +1011,11 @@ function symbolButtons(region,multi) {
   return wrap;
 }
 $('#open-bitmap-fonts').addEventListener('click',()=>{refreshBitmapEditor();$('#bitmap-dialog').showModal();});
-$('#bitmap-close').addEventListener('click',()=>$('#bitmap-dialog').close());
+$('#bitmap-close').addEventListener('click',()=>{if(!discardBitmapChanges())return;selectSavedBitmap(bitmapFonts.some(font=>font.id===bitmapSelected)?bitmapSelected:bitmapFonts[0]?.id||'');$('#bitmap-dialog').close();});
+$('#bitmap-dialog').addEventListener('cancel',e=>{if(!discardBitmapChanges()){e.preventDefault();return;}selectSavedBitmap(bitmapFonts.some(font=>font.id===bitmapSelected)?bitmapSelected:bitmapFonts[0]?.id||'');});
 $('#bitmap-dialog').addEventListener('close',()=>{bitmapMultiMode=false;bitmapBatchSelected.clear();});
-$('#bitmap-font-select').addEventListener('change',e=>{bitmapSelected=e.target.value;bitmapChar='0';bitmapCopyUndo=null;bitmapMultiMode=false;bitmapBatchSelected.clear();refreshBitmapEditor();});
+$('#bitmap-font-select').addEventListener('change',e=>{const id=e.target.value;if(id===bitmapSelected)return;if(!discardBitmapChanges()){e.target.value=bitmapSelected;return;}selectSavedBitmap(id);$('#bitmap-status').textContent='字模修改需点击“保存”后才会保留。';refreshBitmapEditor();});
+window.addEventListener('beforeunload',e=>{if($('#bitmap-dialog').open && bitmapHasUnsavedChanges()){e.preventDefault();e.returnValue='';}});
 $('#bitmap-multi-action').addEventListener('click',()=>{
   if(!bitmapMultiMode){bitmapMultiMode=true;bitmapBatchSelected.clear();}
   else if(!bitmapBatchSelected.size)bitmapMultiMode=false;
@@ -1017,15 +1035,19 @@ $('#bitmap-dialog').addEventListener('keydown',e=>{
 });
 $('#bitmap-zoom').addEventListener('change',e=>{const rect=glyphWrap.getBoundingClientRect();setGlyphZoom(Number(e.target.value),rect.left+rect.width/2,rect.top+rect.height/2);});
 $('#bitmap-create-font').addEventListener('click',()=>{
-  const name=$('#bitmap-font-name').value.trim();if(!name){$('#bitmap-status').textContent='请输入字库名称。';return;}
-  const font={id:'bitmap-'+crypto.randomUUID(),name,glyphs:{}};for(const char of '0123456789')font.glyphs[char]=resizeGlyph(null,16,24);
-  if(saveBitmapFonts([...bitmapFonts,font])){bitmapBatchSelected.clear();bitmapMultiMode=false;bitmapSelected=font.id;bitmapChar='0';$('#bitmap-font-name').value='';$('#bitmap-status').textContent='字库已创建，请选择数字逐格绘制。';refreshBitmapEditor();controls();globalControls();}
+  if(!discardBitmapChanges())return;const glyphs=Object.fromEntries([...'0123456789'].map(char=>[char,resizeGlyph(null,16,24)]));const font={id:'bitmap-'+crypto.randomUUID(),name:'未命名字库',glyphs};bitmapWorking=font;bitmapSelected=font.id;bitmapChar='0';bitmapCopyUndo=null;bitmapBatchSelected.clear();bitmapMultiMode=false;$('#bitmap-new-char').value='';$('#bitmap-status').textContent='已新建字库，可绘制数字并添加其他字符，完成后请保存。';refreshBitmapEditor();
 });
-$('#bitmap-rename-font').addEventListener('click',()=>{const name=$('#bitmap-font-name').value.trim();if(!name){$('#bitmap-status').textContent='请输入新的字库名称。';return;}if(changeBitmap(f=>{f.name=name;}))$('#bitmap-font-name').value='';});
-$('#bitmap-delete-font').addEventListener('click',()=>{const font=selectedBitmap();if(!font || !confirm(`删除字库“${font.name}”？请先导出备份。`))return;if(saveBitmapFonts(bitmapFonts.filter(f=>f.id!==font.id))){bitmapHistories.delete(font.id);bitmapBatchSelected.clear();bitmapMultiMode=false;bitmapSelected=bitmapFonts[0]?.id||'';bitmapChar='0';refreshBitmapEditor();controls();globalControls();render();$('#bitmap-status').textContent='字库已删除。';}});
+$('#bitmap-save-font').addEventListener('click',()=>{
+  const font=selectedBitmap();if(!font)return;const saved=bitmapFonts.find(item=>item.id===font.id),nextFont=clone(font);
+  if(!saved){const input=prompt('请输入字库名称：',font.name==='未命名字库'?'':font.name);if(input===null)return;const name=input.trim();if(!name || name.length>80){$('#bitmap-status').textContent='请输入不超过 80 个字符的字库名称。';return;}nextFont.name=name;}
+  const next=clone(bitmapFonts),index=next.findIndex(item=>item.id===font.id);if(index<0)next.push(nextFont);else next[index]=nextFont;
+  if(!saveBitmapFonts(next))return;bitmapWorking=clone(nextFont);refreshBitmapEditor();controls();globalControls();render();$('#bitmap-status').textContent='字库已保存到本机浏览器。';
+});
+$('#bitmap-rename-font').addEventListener('click',()=>{const font=selectedBitmap();if(!font)return;const input=prompt('请输入新的字库名称：',font.name);if(input===null)return;const name=input.trim();if(!name || name.length>80){$('#bitmap-status').textContent='请输入不超过 80 个字符的字库名称。';return;}changeBitmap(f=>{f.name=name;});});
+$('#bitmap-delete-font').addEventListener('click',()=>{const font=selectedBitmap();if(!font || !confirm(`删除字库“${font.name}”？请先导出备份。`))return;const exists=bitmapFonts.some(f=>f.id===font.id);if(exists && !saveBitmapFonts(bitmapFonts.filter(f=>f.id!==font.id)))return;bitmapHistories.delete(font.id);selectSavedBitmap(bitmapFonts[0]?.id||'');refreshBitmapEditor();controls();globalControls();render();$('#bitmap-status').textContent='字库已删除。';});
 $('#bitmap-export-font').addEventListener('click',()=>{const font=selectedBitmap();if(!font)return;const url=URL.createObjectURL(new Blob([JSON.stringify({version:1,kind:'bus-display-bitmap-font',font},null,2)],{type:'application/json'}));download('bitmap-font.json',url);setTimeout(()=>URL.revokeObjectURL(url),1000);});
 $('#bitmap-import-font').addEventListener('click',()=>$('#bitmap-file').click());
-$('#bitmap-file').addEventListener('change',async e=>{try{const file=e.target.files[0];if(!file)return;if(file.size>3*1024*1024)throw Error();const data=JSON.parse(await file.text());if(data.version!==1 || data.kind!=='bus-display-bitmap-font' || !validateBitmapFont(data.font))throw Error();const font=data.font;if(bitmapFonts.some(f=>f.id===font.id))font.id='bitmap-'+crypto.randomUUID();if(saveBitmapFonts([...bitmapFonts,font])){bitmapBatchSelected.clear();bitmapMultiMode=false;bitmapSelected=font.id;bitmapChar='0';refreshBitmapEditor();controls();globalControls();render();$('#bitmap-status').textContent='字库已导入。';}}catch{$('#bitmap-status').textContent='字库文件无效，原有字库没有改变。';}finally{e.target.value='';}});
+$('#bitmap-file').addEventListener('change',async e=>{try{const file=e.target.files[0];if(!file)return;if(file.size>3*1024*1024)throw Error();const data=JSON.parse(await file.text());if(data.version!==1 || data.kind!=='bus-display-bitmap-font' || !validateBitmapFont(data.font))throw Error();if(!discardBitmapChanges())return;const font=data.font;if(bitmapFonts.some(f=>f.id===font.id))font.id='bitmap-'+crypto.randomUUID();bitmapWorking=font;bitmapSelected=font.id;bitmapChar='';bitmapCopyUndo=null;bitmapBatchSelected.clear();bitmapMultiMode=false;$('#bitmap-new-char').value='';refreshBitmapEditor();$('#bitmap-status').textContent='字库已导入，点击保存后才会保留。';}catch{$('#bitmap-status').textContent='字库文件无效，原有字库没有改变。';}finally{e.target.value='';}});
 $('#bitmap-add-glyph').addEventListener('click',()=>{const char=$('#bitmap-new-char').value;if([...char].length!==1 || /[\r\n\s]/u.test(char)){$('#bitmap-status').textContent='请输入一个非空白字符，例如 →。';return;}if(selectedBitmap()?.glyphs[char]){$('#bitmap-status').textContent='该字符已存在，请在列表中选择编辑。';return;}if(changeBitmap(f=>{f.glyphs[char]=resizeGlyph(null,16,24);})){bitmapChar=char;$('#bitmap-new-char').value='';refreshBitmapEditor();}});
 $('#bitmap-resize').addEventListener('click',()=>{const width=Number($('#bitmap-width').value),height=Number($('#bitmap-height').value);if(!Number.isInteger(width)||!Number.isInteger(height)||width<1||width>64||height<1||height>64){$('#bitmap-status').textContent='行数和列数需要在 1 到 64 之间。';return;}const old=selectedBitmap()?.glyphs[bitmapChar];if((width<old.width||height<old.height)&&!confirm('缩小画布会裁切超出部分，继续吗？'))return;changeBitmap(f=>{f.glyphs[bitmapChar]=resizeGlyph(f.glyphs[bitmapChar],width,height);});});
 $('#bitmap-resize-batch').addEventListener('click',()=>{

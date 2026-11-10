@@ -50,6 +50,12 @@ test('FangZheng MeiHei projects validate and round trip', () => {
  assert.equal(validateLayout(preset).ok,true);
  assert.equal(parseProject(JSON.stringify(preset)).regions[0].font,'fzmeihei');
 });
+test('all installed FangZheng pixel fonts validate and round trip',()=>{
+ for(const font of ['fzpixel12','fzpixel15','fzpixel18','fzpixel24','fzpixelduoba']){
+  const preset=makePreset();preset.regions[0].font=font;
+  assert.equal(validateLayout(preset).ok,true,font);assert.equal(parseProject(JSON.stringify(preset)).regions[0].font,font);
+ }
+});
 test('negative character spacing is preserved and out-of-range values are rejected', () => {
  const preset=makePreset();preset.regions[0].textSpacing=-4;
  assert.equal(parseProject(JSON.stringify(preset)).regions[0].textSpacing,-4);

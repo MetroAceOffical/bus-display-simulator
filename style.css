@@ -165,6 +165,11 @@ button:disabled{cursor:not-allowed;opacity:.48}
 .bitmap-translate{display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin:8px 0;color:#71806f;font-size:11px}.bitmap-translate button{height:30px;padding:0 9px;border:1px solid #cbd9c9;border-radius:4px;background:#f8fbf7;color:#335b39;font-size:12px}.bitmap-translate button{min-width:34px;font-size:17px}.bitmap-translate button:hover:not(:disabled){background:#e5f0e1}.glyph-item{position:relative;min-width:0}
 .bitmap-history-actions{display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end}
 @font-face{font-family:'DisplayBundledMeiHei';src:url('assets/fonts/FZMHJW.TTF') format('truetype');font-style:normal;font-weight:400;font-display:swap}
+@font-face{font-family:'DisplayPixel12';src:url('assets/fonts/FZXIANGSU12.TTF') format('truetype');font-style:normal;font-weight:400;font-display:swap}
+@font-face{font-family:'DisplayPixel15';src:url('assets/fonts/FZXIANGSU15.TTF') format('truetype');font-style:normal;font-weight:400;font-display:swap}
+@font-face{font-family:'DisplayPixel18';src:url('assets/fonts/FZXIANGSU18.TTF') format('truetype');font-style:normal;font-weight:400;font-display:swap}
+@font-face{font-family:'DisplayPixel24';src:url('assets/fonts/FZXIANGSU24.TTF') format('truetype');font-style:normal;font-weight:400;font-display:swap}
+@font-face{font-family:'DisplayPixelDuoba';src:url('assets/fonts/FZSJ-DUOBAXST.TTF') format('truetype');font-style:normal;font-weight:400;font-display:swap}
 .text-position-controls{display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin:8px 0;font-size:11px;color:#71806f}.text-position-controls button{height:30px;min-width:34px;padding:0 8px;border:1px solid #cbd9c9;border-radius:3px;background:#f0f5ee;color:#335b39;font-size:12px}.text-position-controls button:hover{background:#dfeedd}
 
 #output-settings-dialog{width:min(510px,calc(100vw - 28px))}#output-settings-dialog .field{display:block;margin:12px 0}.output-folder{border:1px solid #dfe5da;padding:12px;margin:16px 0;font-size:12px}.output-folder p{margin:8px 0}.output-folder-actions{display:flex;gap:8px;flex-wrap:wrap}.output-folder-actions button{height:34px;padding:0 10px;flex:none}#output-settings-status{color:#a4612d;font-size:12px}

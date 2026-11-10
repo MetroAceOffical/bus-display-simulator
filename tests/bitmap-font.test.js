@@ -58,3 +58,10 @@ test('bitmap text measures mixed custom and fallback characters',()=>{
  assert.equal(measureBitmapText('0中',font,8,()=>({width:6}),0).width,10);
  assert.equal(measureBitmapText('0中',font,8,()=>({width:6}),3).width,13);
 });
+test('mixed bitmap text scales only fallback glyphs',()=>{
+ const font={glyphs:{'0':{width:2,height:4,rows:['11','10','10','11']}}};
+ const fallback=()=>({width:6,actualBoundingBoxRight:6,actualBoundingBoxAscent:3,actualBoundingBoxDescent:2});
+ const normal=measureBitmapText('0中',font,8,fallback,0);
+ const scaled=measureBitmapText('0中',font,8,fallback,0,0.5,2);
+ assert.equal(normal.width,10);assert.equal(scaled.width,7);assert.equal(scaled.actualBoundingBoxAscent,6);
+});

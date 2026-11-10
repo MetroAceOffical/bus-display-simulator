@@ -36,7 +36,7 @@ export function clampTextOffset(pixels,width,height,dx,dy,thicken) {
 }
 
 // Fit the full block using measured ink bounds, including italic overhangs.
-export function fitMultiline(lines, measure, width, height, lineHeight, base, align, baseY=1) {
+export function fitMultiline(lines, measure, width, height, lineHeight, base, align, baseY=1, fit=true) {
   let blockHeight=0;
   const measured=lines.map(text=>{
     const metrics=measure(text), ascent=metrics.actualBoundingBoxAscent||0, descent=metrics.actualBoundingBoxDescent||0;
@@ -44,12 +44,12 @@ export function fitMultiline(lines, measure, width, height, lineHeight, base, al
     blockHeight+=Math.max(0,ascent+descent) || lineHeight;
     return {text,metrics,offset};
   });
-  const fitScale=Math.min(1,height/Math.max(blockHeight*baseY,Number.EPSILON));
+  const fitScale=fit?Math.min(1,height/Math.max(blockHeight*baseY,Number.EPSILON)):1;
   const scaleY=baseY*fitScale;
   const center=(height-blockHeight*scaleY)/2;
   return {scaleY,lines:measured.map(({text,metrics,offset})=>{
     const left=Math.min(0,-(metrics.actualBoundingBoxLeft||0)), right=Math.max(metrics.width,metrics.actualBoundingBoxRight||0);
-    const scaleX=base*fitScale*Math.min(1,width/Math.max((right-left)*base*fitScale,Number.EPSILON));
+    const scaleX=base*fitScale*(fit?Math.min(1,width/Math.max((right-left)*base*fitScale,Number.EPSILON)):1);
     const inkWidth=(right-left)*scaleX;
     const x=(align==='left'?0:align==='right'?width-inkWidth:(width-inkWidth)/2)-left*scaleX;
     const y=center+offset*scaleY;
@@ -58,15 +58,15 @@ export function fitMultiline(lines, measure, width, height, lineHeight, base, al
   })};
 }
 
-export function fitSingleLine(text, metrics, width, height, base, align, baseY=1) {
+export function fitSingleLine(text, metrics, width, height, base, align, baseY=1, fit=true) {
   const natural=metrics.width*base;
-  const scaleX=base*Math.min(1,width/Math.max(natural,Number.EPSILON));
+  const scaleX=base*(fit?Math.min(1,width/Math.max(natural,Number.EPSILON)):1);
   const displayWidth=metrics.width*scaleX;
   const x=align==='left'?0:align==='right'?width-displayWidth:(width-displayWidth)/2;
   const y=height/2, left=x-(metrics.actualBoundingBoxLeft||0)*scaleX;
   const right=x+(metrics.actualBoundingBoxRight||0)*scaleX;
   const top=y-(metrics.actualBoundingBoxAscent||0)*baseY, bottom=y+(metrics.actualBoundingBoxDescent||0)*baseY;
-  if(left>=0 && right<=width && top>=0 && bottom<=height) {
+  if(!fit || (left>=0 && right<=width && top>=0 && bottom<=height)) {
     return {text,x,y,scaleX,scaleY:baseY,left,right,top,bottom,compressed:scaleX<base};
   }
   const fitted=fitMultiline([text],()=>metrics,width,height,height,base,align,baseY);

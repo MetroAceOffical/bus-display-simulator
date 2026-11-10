@@ -1,7 +1,7 @@
 import { REGIONS, DEFAULT_FIELDS } from './model.js';
 
 export const LIMIT = 4096;
-export const FONT_NAMES = ['song','hei','digits','kai','fang','deng','yahei','youyuan','stxihei','stzhongsong','fzyaoti','fzmeihei','arial','arialn','custom'];
+export const FONT_NAMES = ['song','hei','digits','kai','fang','deng','yahei','youyuan','stxihei','stzhongsong','fzyaoti','fzmeihei','fzpixel12','fzpixel15','fzpixel18','fzpixel24','fzpixelduoba','arial','arialn','custom'];
 function gridSize(r) {
   return { width: r.cols * r.dot + (r.cols - 1) * r.gapX, height: r.rows * r.dot + (r.rows - 1) * r.gapY };
 }
@@ -138,6 +138,7 @@ export function validateLayout(project,{allowOverflow=false}={}) {
       !['pixel','circle'].includes(r.shape) || !FONT_NAMES.includes(r.font) || !['left','center','right'].includes(r.align) ||
       (r.wrap !== undefined && typeof r.wrap !== 'boolean') ||
       (r.bold !== undefined && typeof r.bold !== 'boolean') ||
+      (r.autoFit !== undefined && typeof r.autoFit !== 'boolean') ||
       (r.italic !== undefined && typeof r.italic !== 'boolean') ||
       (r.bitmapFontId !== undefined && (typeof r.bitmapFontId !== 'string' || r.bitmapFontId.length>100)) ||
       (r.bitmapSpacing !== undefined && (!Number.isInteger(r.bitmapSpacing) || r.bitmapSpacing<0 || r.bitmapSpacing>LIMIT)) ||

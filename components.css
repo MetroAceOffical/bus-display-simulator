@@ -100,6 +100,7 @@ dialog{box-shadow:0 24px 80px #0007}dialog::backdrop{background:#101b15b8}dialog
 .region-fields .toggle-field span{margin:0;color:var(--ui-text);font-size:12px;white-space:nowrap}
 .region-fields .toggle-field span::before{display:inline-block;min-width:15px;margin-right:5px;color:var(--ui-accent);font-weight:800;text-align:center}
 .region-fields .toggle-field[data-toggle=bold] span::before{content:'B'}
+.region-fields .toggle-field[data-toggle=autoFit] span::before{content:'↔'}
 .region-fields .toggle-field[data-toggle=italic] span::before{content:'I';font-style:italic}
 .region-fields .toggle-field input[type=checkbox]{appearance:none;position:relative;flex:none;width:32px;height:19px;margin:0;border:1px solid var(--ui-line);border-radius:12px;background:var(--ui-bg);cursor:pointer}
 .region-fields .toggle-field input[type=checkbox]::before{content:'';position:absolute;top:2px;left:2px;width:13px;height:13px;border-radius:50%;background:var(--ui-muted)}
@@ -213,7 +214,7 @@ dialog{box-shadow:0 24px 80px #0007}dialog::backdrop{background:#101b15b8}dialog
  #region-editor{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}
  #region-editor .settings-group--text .region-fields{grid-template-columns:repeat(4,minmax(0,1fr))}
  #region-editor .settings-group--text .fields .field.wide:first-child{grid-column:span 2}
- #region-editor .settings-group--text .text-style-toggles{grid-column:span 2}
+ #region-editor .settings-group--text .text-style-toggles{grid-column:1/-1}
 }
 @container (min-width:450px){
  #region-editor .settings-group--geometry .region-fields{grid-template-columns:repeat(4,minmax(0,1fr))}

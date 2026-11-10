@@ -1,7 +1,7 @@
-import { regionSize, gridOffset } from './layout.js';
-import { layoutLines, fitMultiline, fitSingleLine, measureSpacedText, drawSpacedText, clampTextOffset } from './text-layout.js?v=v3-16';
-import { measureBitmapText, drawBitmapText } from './bitmap-font.js';
-export const fonts={song:'"SimSun", "Songti SC", serif',hei:'"SimHei", "PingFang SC", sans-serif',digits:'"Arial", sans-serif',kai:'"KaiTi", serif',fang:'"FangSong", serif',deng:'"DengXian", sans-serif',yahei:'"Microsoft YaHei", sans-serif',youyuan:'"YouYuan", sans-serif',stxihei:'"STXihei", sans-serif',stzhongsong:'"STZhongsong", serif',fzyaoti:'"FZYaoTi", "方正姚体", serif',fzmeihei:'"DisplayBundledMeiHei", "FZMeiHei-M07S", "方正美黑简体", sans-serif',arial:'"Arial", sans-serif',arialn:'"Arial Narrow", sans-serif',custom:'"DisplayUserFont", sans-serif'};
+import { regionSize, gridOffset } from './layout.js?v=v3-37';
+import { layoutLines, fitMultiline, fitSingleLine, measureSpacedText, drawSpacedText, clampTextOffset } from './text-layout.js?v=v3-35';
+import { measureBitmapText, drawBitmapText } from './bitmap-font.js?v=v3-35';
+export const fonts={song:'"SimSun", "Songti SC", serif',hei:'"SimHei", "PingFang SC", sans-serif',digits:'"Arial", sans-serif',kai:'"KaiTi", serif',fang:'"FangSong", serif',deng:'"DengXian", sans-serif',yahei:'"Microsoft YaHei", sans-serif',youyuan:'"YouYuan", sans-serif',stxihei:'"STXihei", sans-serif',stzhongsong:'"STZhongsong", serif',fzyaoti:'"FZYaoTi", "方正姚体", serif',fzmeihei:'"DisplayBundledMeiHei", "FZMeiHei-M07S", "方正美黑简体", sans-serif',fzpixel12:'"DisplayPixel12", sans-serif',fzpixel15:'"DisplayPixel15", sans-serif',fzpixel18:'"DisplayPixel18", sans-serif',fzpixel24:'"DisplayPixel24", sans-serif',fzpixelduoba:'"DisplayPixelDuoba", sans-serif',arial:'"Arial", sans-serif',arialn:'"Arial Narrow", sans-serif',custom:'"DisplayUserFont", sans-serif'};
 export function renderProject(canvas, project, bitmapFonts=[], manualDots=new Map(), dotStates=null) {
   canvas.width=project.width; canvas.height=project.height;
   const ctx=canvas.getContext('2d'); ctx.clearRect(0,0,canvas.width,canvas.height);
@@ -14,30 +14,32 @@ export function renderProject(canvas, project, bitmapFonts=[], manualDots=new Ma
     m.font=`${r.italic?'italic ':''}${r.bold?'bold ':''}${r.size}px ${fonts[r.font]}`;
     m.textBaseline='middle';
     const bitmap=bitmapFonts.find(font=>font.id===r.bitmapFontId);
-    const base=(bitmap?1:r.route?0.68:1)*(r.textScaleX??100)/100;
-    const baseY=(r.textScaleY??100)/100;
+    const scaleX=(r.textScaleX??100)/100,scaleY=(r.textScaleY??100)/100;
+    const base=bitmap?1:(r.route?0.68:1)*scaleX;
+    const baseY=bitmap?1:scaleY;
     const spacing=r.textSpacing??(bitmap?r.bitmapSpacing:undefined);
-    const measure=text=>bitmap?measureBitmapText(text,bitmap,r.size,char=>m.measureText(char),spacing):spacing?measureSpacedText(text,char=>m.measureText(char),spacing):m.measureText(text);
-    const draw=text=>bitmap?drawBitmapText(m,text,bitmap,r.size,spacing):spacing?drawSpacedText(m,text,spacing):m.fillText(text,0,0);
+    const measure=text=>bitmap?measureBitmapText(text,bitmap,r.size,char=>m.measureText(char),spacing,scaleX,scaleY):spacing?measureSpacedText(text,char=>m.measureText(char),spacing):m.measureText(text);
+    const draw=text=>bitmap?drawBitmapText(m,text,bitmap,r.size,spacing,scaleX,scaleY):spacing?drawSpacedText(m,text,spacing):m.fillText(text,0,0);
     const lines=layoutLines(r.text,r.cols,text=>{const m=measure(text);return (spacing<0?Math.max(m.width,(m.actualBoundingBoxLeft||0)+(m.actualBoundingBoxRight||0)):m.width)*base;},false);
     const lineHeight=r.size*1.1;
     if(lines.length>1) {
-      const fit=fitMultiline(lines,measure,r.cols,r.rows,lineHeight,base,r.align,baseY);
+      const fit=fitMultiline(lines,measure,r.cols,r.rows,lineHeight,base,r.align,baseY,!!r.autoFit);
       for(const line of fit.lines) {
         m.save();m.beginPath();m.rect(0,0,r.cols,r.rows);m.clip();
         m.translate(line.x,line.y);m.scale(line.scaleX,fit.scaleY);
         m.fillStyle='#fff';draw(line.text);m.restore();
       }
       const lowResolution=r.size*fit.scaleY<3 || lines.some(line=>[...line.replace(/\s/g,'')].length>r.cols) || lines.length>r.rows;
-      if(lowResolution || fit.scaleY<baseY || fit.lines.some(line=>line.scaleX<base*fit.scaleY/baseY)) issues.push({id:r.id,name:r.name,multiline:true,lowResolution});
+      const compressed=!!r.autoFit && (fit.scaleY<baseY || fit.lines.some(line=>line.scaleX<base));
+      if(lowResolution || compressed || fit.lines.some(line=>line.left<0 || line.right>r.cols || line.top<0 || line.bottom>r.rows)) issues.push({id:r.id,name:r.name,multiline:true,lowResolution,compressed});
     } else {
       const text=lines[0];
-      const line=fitSingleLine(text,measure(text),r.cols,r.rows,base,r.align,baseY);
+      const line=fitSingleLine(text,measure(text),r.cols,r.rows,base,r.align,baseY,!!r.autoFit);
       m.save(); m.beginPath(); m.rect(0,0,r.cols,r.rows); m.clip();
       m.translate(line.x,line.y); m.scale(line.scaleX,line.scaleY);
       m.fillStyle='#fff'; draw(text); m.restore();
       const lowResolution=r.size*line.scaleY<3 || [...text.replace(/\s/g,'')].length>r.cols;
-      if(lowResolution || line.compressed) issues.push({id:r.id,name:r.name,wide:true,lowResolution});
+      if(lowResolution || line.compressed || line.left<0 || line.right>r.cols || line.top<0 || line.bottom>r.rows) issues.push({id:r.id,name:r.name,wide:true,lowResolution,compressed:line.compressed});
     }
     const pixels=m.getImageData(0,0,r.cols,r.rows).data;
     const requestedX=r.textOffsetX??0,requestedY=r.textOffsetY??0,thicken=!bitmap && !r.route;

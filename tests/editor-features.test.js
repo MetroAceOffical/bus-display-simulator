@@ -1,8 +1,22 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {makeRegion, regionSize, resizeForSpacing, validateLayout, gridOffset} from '../src/layout.js';
+import {makeRegion, regionSize, resizeForSpacing, validateLayout, gridOffset, parseProject} from '../src/layout.js';
 import {layoutLines, fitMultiline, fitSingleLine, clampTextOffset} from '../src/text-layout.js';
 import {manualSignature} from '../src/manual-dots.js';
+test('automatic compression is optional, validated, preserved, and invalidates manual corrections',()=>{
+ const region=makeRegion('fit');const project={version:1,width:200,height:200,regions:[region]};
+ assert.ok(!region.autoFit);assert.equal(validateLayout(project).ok,true);
+ const enabled={...region,autoFit:true};assert.equal(parseProject(JSON.stringify({...project,regions:[enabled]})).regions[0].autoFit,true);
+ assert.notEqual(manualSignature(enabled),manualSignature(region));
+ assert.equal(validateLayout({...project,regions:[{...region,autoFit:'yes'}]}).ok,false);
+});
+test('overflow preserves the requested scale for single and multiple lines',()=>{
+ const metrics={width:60,actualBoundingBoxLeft:0,actualBoundingBoxRight:60,actualBoundingBoxAscent:12,actualBoundingBoxDescent:8};
+ const single=fitSingleLine('wide',metrics,20,10,1.5,'left',2,false);
+ assert.equal(single.scaleX,1.5);assert.equal(single.scaleY,2);assert.ok(single.right>20 && single.top<0);
+ const multi=fitMultiline(['a','b'],()=>metrics,20,10,20,1.5,'left',2,false);
+ assert.equal(multi.scaleY,2);assert.ok(multi.lines.every(line=>line.scaleX===1.5 && line.right>20));
+});
 test('vertical scaling changes height independently while fitting the region',()=>{
  const metrics={width:20,actualBoundingBoxLeft:0,actualBoundingBoxRight:20,actualBoundingBoxAscent:6,actualBoundingBoxDescent:4};
  const small=fitSingleLine('text',metrics,40,20,1,'center',0.5);
