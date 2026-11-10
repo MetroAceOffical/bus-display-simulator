@@ -1,0 +1,12 @@
+<!doctype html><meta charset="utf-8"><canvas id="canvas"></canvas><pre id="result">pending</pre>
+<script type="module">
+import {renderSign} from '../src/render.js';
+import {DEFAULT_FIELDS} from '../src/model.js';
+const canvas=document.querySelector('canvas'), result=document.querySelector('#result');
+const data={};
+for(const font of ['song','hei']) { data[font]={issues:renderSign(canvas,DEFAULT_FIELDS,{font}),png:canvas.toDataURL()}; }
+data.empty=renderSign(canvas,{},{}); data.blank=canvas.toDataURL();
+data.long=renderSign(canvas,{...DEFAULT_FIELDS,start:'\u5929\u5b89\u95e8\u5929\u5b89\u95e8',route:'123456',upper:'\u533a\u95f4\u533a\u95f4',end:'\u5929\u5b89\u95e8\u5929\u5b89\u95e8'});
+data.symbol=renderSign(canvas,{start:'\u2605\ud842\udfb7',route:'12',upper:'?',lower:'',end:'\ud83d\ude00'});
+result.textContent=JSON.stringify(data);
+</script>

@@ -1,0 +1,61 @@
+import { regionSize, gridOffset } from './layout.js';
+import { layoutLines, fitMultiline, fitSingleLine, measureSpacedText, drawSpacedText, clampTextOffset } from './text-layout.js?v=v3-16';
+import { measureBitmapText, drawBitmapText } from './bitmap-font.js';
+export const fonts={song:'"SimSun", "Songti SC", serif',hei:'"SimHei", "PingFang SC", sans-serif',digits:'"Arial", sans-serif',kai:'"KaiTi", serif',fang:'"FangSong", serif',deng:'"DengXian", sans-serif',yahei:'"Microsoft YaHei", sans-serif',youyuan:'"YouYuan", sans-serif',stxihei:'"STXihei", sans-serif',stzhongsong:'"STZhongsong", serif',fzyaoti:'"FZYaoTi", "方正姚体", serif',fzmeihei:'"DisplayBundledMeiHei", "FZMeiHei-M07S", "方正美黑简体", sans-serif',arial:'"Arial", sans-serif',arialn:'"Arial Narrow", sans-serif',custom:'"DisplayUserFont", sans-serif'};
+export function renderProject(canvas, project, bitmapFonts=[], manualDots=new Map(), dotStates=null) {
+  canvas.width=project.width; canvas.height=project.height;
+  const ctx=canvas.getContext('2d'); ctx.clearRect(0,0,canvas.width,canvas.height);
+  const issues=[];
+  for (const r of project.regions) {
+    const size=regionSize(r), offset=gridOffset(r);
+    ctx.fillStyle=r.background; ctx.fillRect(r.x,r.y,size.width,size.height);
+    const mask=document.createElement('canvas'); mask.width=r.cols; mask.height=r.rows;
+    const m=mask.getContext('2d',{willReadFrequently:true});
+    m.font=`${r.italic?'italic ':''}${r.bold?'bold ':''}${r.size}px ${fonts[r.font]}`;
+    m.textBaseline='middle';
+    const bitmap=bitmapFonts.find(font=>font.id===r.bitmapFontId);
+    const base=(bitmap?1:r.route?0.68:1)*(r.textScaleX??100)/100;
+    const baseY=(r.textScaleY??100)/100;
+    const spacing=r.textSpacing??(bitmap?r.bitmapSpacing:undefined);
+    const measure=text=>bitmap?measureBitmapText(text,bitmap,r.size,char=>m.measureText(char),spacing):spacing?measureSpacedText(text,char=>m.measureText(char),spacing):m.measureText(text);
+    const draw=text=>bitmap?drawBitmapText(m,text,bitmap,r.size,spacing):spacing?drawSpacedText(m,text,spacing):m.fillText(text,0,0);
+    const lines=layoutLines(r.text,r.cols,text=>{const m=measure(text);return (spacing<0?Math.max(m.width,(m.actualBoundingBoxLeft||0)+(m.actualBoundingBoxRight||0)):m.width)*base;},false);
+    const lineHeight=r.size*1.1;
+    if(lines.length>1) {
+      const fit=fitMultiline(lines,measure,r.cols,r.rows,lineHeight,base,r.align,baseY);
+      for(const line of fit.lines) {
+        m.save();m.beginPath();m.rect(0,0,r.cols,r.rows);m.clip();
+        m.translate(line.x,line.y);m.scale(line.scaleX,fit.scaleY);
+        m.fillStyle='#fff';draw(line.text);m.restore();
+      }
+      const lowResolution=r.size*fit.scaleY<3 || lines.some(line=>[...line.replace(/\s/g,'')].length>r.cols) || lines.length>r.rows;
+      if(lowResolution || fit.scaleY<baseY || fit.lines.some(line=>line.scaleX<base*fit.scaleY/baseY)) issues.push({id:r.id,name:r.name,multiline:true,lowResolution});
+    } else {
+      const text=lines[0];
+      const line=fitSingleLine(text,measure(text),r.cols,r.rows,base,r.align,baseY);
+      m.save(); m.beginPath(); m.rect(0,0,r.cols,r.rows); m.clip();
+      m.translate(line.x,line.y); m.scale(line.scaleX,line.scaleY);
+      m.fillStyle='#fff'; draw(text); m.restore();
+      const lowResolution=r.size*line.scaleY<3 || [...text.replace(/\s/g,'')].length>r.cols;
+      if(lowResolution || line.compressed) issues.push({id:r.id,name:r.name,wide:true,lowResolution});
+    }
+    const pixels=m.getImageData(0,0,r.cols,r.rows).data;
+    const requestedX=r.textOffsetX??0,requestedY=r.textOffsetY??0,thicken=!bitmap && !r.route;
+    const shift=requestedX || requestedY?clampTextOffset(pixels,r.cols,r.rows,requestedX,requestedY,thicken):{x:0,y:0};
+    if((shift.x!==requestedX || shift.y!==requestedY) && pixels.some((value,index)=>index%4===3 && value>=100))issues.push({id:r.id,name:r.name,offsetClamped:true,x:shift.x,y:shift.y});
+    const overrides=manualDots.get(r.id),states=dotStates?new Uint8Array(r.rows*r.cols):null;if(states)dotStates.set(r.id,states);
+    for(let y=0;y<r.rows;y++) for(let x=0;x<r.cols;x++) {
+      const sx=x-shift.x,sy=y-shift.y,inMask=sx>=0 && sx<r.cols && sy>=0 && sy<r.rows;
+      const index=y*r.cols+x,baseLit=inMask && (pixels[(sy*r.cols+sx)*4+3]>=100 || (thicken && sx>0 && pixels[(sy*r.cols+sx-1)*4+3]>=160));
+      if(states)states[index]=baseLit?1:0;const lit=overrides?.has(index)?overrides.get(index):baseLit;
+      ctx.fillStyle=lit?r.on:r.off;
+      const px=r.x+offset.x+x*(r.dot+r.gapX), py=r.y+offset.y+y*(r.dot+r.gapY);
+      if(r.shape==='circle') {ctx.beginPath(); ctx.arc(px+r.dot/2,py+r.dot/2,r.dot/2,0,Math.PI*2); ctx.fill();}
+      else if(r.dot>=3) {
+        const cut=Math.max(1,Math.round(r.dot/4));
+        ctx.fillRect(px+cut,py,r.dot-2*cut,r.dot); ctx.fillRect(px,py+cut,r.dot,r.dot-2*cut);
+      } else ctx.fillRect(px,py,r.dot,r.dot);
+    }
+  }
+  return issues;
+}
