@@ -1,0 +1,23 @@
+<!doctype html><meta charset="utf-8"><pre id="result">pending</pre><div id="host"></div>
+<script type="module">
+import {makeRegion} from '../src/layout.js';
+import {createProgram} from '../src/dynamic-program.js';
+import {DynamicWorkbench} from '../src/dynamic-workbench.js?v=v3-87';
+import {exportProgramGif} from '../src/dynamic-export.js?v=v3-87';
+try{
+ const region={...makeRegion('r'),cols:2,rows:2,dot:1,gapX:0,gapY:0,size:2,text:'A',bitmapFontId:'fixture'};
+ const font={id:'fixture',glyphs:{A:{width:2,height:2,rows:['11','11']}}};
+ const program=createProgram({version:1,width:2,height:2,regions:[region]});
+ const editor=new DynamicWorkbench(document.querySelector('#host'),program,{fontSettings:()=>({bitmapFonts:[font]})});editor.openExport();
+ const dialog=document.querySelector('dialog'),options=[...dialog.querySelector('[name=fps]').options].map(option=>option.value);
+ const checks={default50:dialog.querySelector('[name=fps]').value==='50',options:options.includes('60')&&options.includes('120'),warning:dialog.textContent.includes('最多生成 100 fps')};
+ for(const fps of [50,60,120]){
+  const bytes=await exportProgramGif(program,{end:1,fps:fps===50?undefined:fps,bitmapFonts:[font]});
+  let frames=0,delays=[],i=13+768;
+  while(i<bytes.length){const code=bytes[i++];if(code===0x3b)break;if(code===0x21){const type=bytes[i++];if(type===0xf9){if(bytes[i++]!==4)throw Error('bad GIF control');i++;delays.push(bytes[i]|bytes[i+1]<<8);i+=3;}while(bytes[i])i+=1+bytes[i];i++;}else if(code===0x2c){i+=8;const flags=bytes[i++];if(flags&128)i+=3*(1<<((flags&7)+1));i++;while(bytes[i])i+=1+bytes[i];i++;frames++;}else throw Error('bad GIF block '+code);}
+  checks['fps'+fps]=frames===(fps===120?100:fps)&&delays.reduce((a,b)=>a+b,0)===100&&delays.every(delay=>fps===50?delay===2:delay>0);
+  if(globalThis.ImageDecoder){const decoder=new ImageDecoder({data:bytes,type:'image/gif'});await decoder.tracks.ready;const decoded=await decoder.decode({frameIndex:0});checks['decodedDuration'+fps]=decoded.image.duration;decoded.image.close();decoder.close();}
+ }
+ editor.destroy();document.querySelector('#result').textContent=JSON.stringify(checks);
+}catch(error){document.querySelector('#result').textContent='ERROR: '+error.stack;}
+</script>

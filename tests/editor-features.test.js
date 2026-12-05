@@ -3,6 +3,15 @@ import assert from 'node:assert/strict';
 import {makeRegion, regionSize, resizeForSpacing, validateLayout, gridOffset, parseProject} from '../src/layout.js';
 import {layoutLines, fitMultiline, fitSingleLine, clampTextOffset} from '../src/text-layout.js';
 import {manualSignature} from '../src/manual-dots.js';
+test('three bold levels survive project save and invalidate manual dot corrections',()=>{
+ const region=makeRegion('weight'),project={version:1,width:200,height:200,regions:[region]};
+ for(const level of ['0','1','2']){
+  const changed={...region,boldLevel:level};
+  assert.equal(parseProject(JSON.stringify({...project,regions:[changed]})).regions[0].boldLevel,level);
+  assert.notEqual(manualSignature(changed),manualSignature(region));
+ }
+ assert.equal(validateLayout({...project,regions:[{...region,boldLevel:'3'}]}).ok,false);
+});
 test('automatic compression is optional, validated, preserved, and invalidates manual corrections',()=>{
  const region=makeRegion('fit');const project={version:1,width:200,height:200,regions:[region]};
  assert.ok(!region.autoFit);assert.equal(validateLayout(project).ok,true);
@@ -99,6 +108,12 @@ test('a single line that already fits keeps the original placement',()=>{
  const metrics={width:20,actualBoundingBoxLeft:0,actualBoundingBoxRight:20,actualBoundingBoxAscent:6,actualBoundingBoxDescent:4};
  const line=fitSingleLine('ok',metrics,40,20,1,'center');
  assert.equal(line.x,10);assert.equal(line.y,10);assert.equal(line.scaleX,1);assert.equal(line.scaleY,1);assert.equal(line.compressed,false);
+});
+test('a single line with asymmetric font metrics uses available rows before clipping',()=>{
+ const metrics={width:10,actualBoundingBoxLeft:0,actualBoundingBoxRight:10,actualBoundingBoxAscent:17,actualBoundingBoxDescent:12};
+ const line=fitSingleLine('字体',metrics,40,32,1,'left',1,false);
+ assert.ok(line.top>=0 && line.bottom<=32);
+ assert.equal(line.scaleY,1);
 });
 test('font styles can round trip while old projects still validate',()=>{
  const base=makeRegion('styled');

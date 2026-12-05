@@ -63,7 +63,10 @@ export function fitSingleLine(text, metrics, width, height, base, align, baseY=1
   const scaleX=base*(fit?Math.min(1,width/Math.max(natural,Number.EPSILON)):1);
   const displayWidth=metrics.width*scaleX;
   const x=align==='left'?0:align==='right'?width-displayWidth:(width-displayWidth)/2;
-  const y=height/2, left=x-(metrics.actualBoundingBoxLeft||0)*scaleX;
+  const ascent=(metrics.actualBoundingBoxAscent||0)*baseY,descent=(metrics.actualBoundingBoxDescent||0)*baseY;
+  let y=height/2;
+  if(ascent+descent<=height && (y-ascent<0 || y+descent>height)) y+=(ascent-descent)/2;
+  const left=x-(metrics.actualBoundingBoxLeft||0)*scaleX;
   const right=x+(metrics.actualBoundingBoxRight||0)*scaleX;
   const top=y-(metrics.actualBoundingBoxAscent||0)*baseY, bottom=y+(metrics.actualBoundingBoxDescent||0)*baseY;
   if(!fit || (left>=0 && right<=width && top>=0 && bottom<=height)) {

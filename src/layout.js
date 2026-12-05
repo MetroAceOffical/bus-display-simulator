@@ -96,6 +96,9 @@ export function makeRegion(id, x=0, y=0) {
     shape:'pixel', on:'#ffff28', off:'#50503c', background:'#1e1e1e',
     font:'song', size:16, align:'center', fit:true, route:false};
 }
+export function makeNewProject() {
+  return {version:1, width:768, height:96, regions:[{...makeRegion('example'),name:'示例分区'}]};
+}
 export const TEMPLATES=[
   {id:'124',name:'124 多分区示例',description:'线路号、方向与站点分区',meta:'1376 × 224 · 5 个分区'},
   {id:'route',position:'前屏',name:'线路号 + 终点',description:'适合横向前屏的通用布局',meta:'768 × 96 · 2 个分区'},
@@ -138,6 +141,7 @@ export function validateLayout(project,{allowOverflow=false}={}) {
       !['pixel','circle'].includes(r.shape) || !FONT_NAMES.includes(r.font) || !['left','center','right'].includes(r.align) ||
       (r.wrap !== undefined && typeof r.wrap !== 'boolean') ||
       (r.bold !== undefined && typeof r.bold !== 'boolean') ||
+      (r.boldLevel !== undefined && !['0','1','2'].includes(r.boldLevel)) ||
       (r.autoFit !== undefined && typeof r.autoFit !== 'boolean') ||
       (r.italic !== undefined && typeof r.italic !== 'boolean') ||
       (r.bitmapFontId !== undefined && (typeof r.bitmapFontId !== 'string' || r.bitmapFontId.length>100)) ||

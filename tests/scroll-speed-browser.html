@@ -1,0 +1,98 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>电显滚动速度检查</title>
+<button id="replay" disabled>对照播放 GIF</button> <output></output>
+<div id="rows"></div><pre id="result" style="white-space:pre-wrap">测量中</pre><canvas></canvas><div id="controls"></div>
+<script type="module">
+import {makeNewProject,regionSize} from '../src/layout.js';
+import {createRegionProgram,sampleRegionProgram} from '../src/region-program.js';
+import {RegionSession} from '../src/region-session.js';
+import {RegionTimeline} from '../src/region-timeline.js';
+import {renderProject} from '../src/render-project.js';
+import {exportProgramGif} from '../src/dynamic-export.js';
+
+const canvas=document.querySelector('canvas'),host=document.querySelector('#controls');
+const ctx=canvas.getContext('2d',{willReadFrequently:true}),results=[];
+const font={id:'probe',name:'亮点',glyphs:{X:{width:1,height:1,rows:['1']}}};
+function position(vertical){
+  const {width:w,height:h}=canvas;
+  const pixels=ctx.getImageData(0,0,w,h).data;
+  for(let i=0;i<w*h;i++)if(pixels[4*i]>220&&pixels[4*i+1]<40)return vertical?Math.floor(i/w):i%w;
+  throw Error('未找到亮点');
+}
+function setup(direction,pitch,speed,device=false){
+  const vertical=direction==='up'||direction==='down';
+  const project=makeNewProject(),r=project.regions[0];
+  Object.assign(r,{text:'X',size:device?9:1,font:'arial',cols:vertical?13:129,rows:vertical?129:13,
+    dot:2,gapX:pitch-2,gapY:pitch-2,on:'#ff0000',off:'#333333',boldLevel:'0',textScaleX:device?155:100});
+  if(!device)r.bitmapFontId=font.id;
+  Object.assign(project,regionSize(r));
+  const session=new RegionSession(createRegionProgram(project));
+  const timeline=new RegionTimeline(host,session,{onPreview:t=>renderProject(canvas,sampleRegionProgram(session.program,t),[font])});
+  host.querySelector('[data-action=effects]').click();
+  function set(label,value){
+    const wrap=[...host.querySelectorAll('label')].find(el=>el.textContent.startsWith(label));
+    const input=wrap.querySelector('input,select');input.value=value;input.dispatchEvent(new Event('change',{bubbles:true}));
+  }
+  set('效果','scroll');set('方向',direction);set('速度',String(speed));
+  return {session,timeline,vertical};
+}
+try{
+  for(const [dir,pitch,speed,device] of [['left',6,50],['left',3,50],['right',3,12.5],['up',6,50],['down',3,25],['left',6,50,true]]){
+    const {timeline,vertical}=setup(dir,pitch,speed,device);
+    const positions=[0,.02,.5,1].map(t=>{timeline.seek(t);return position(vertical)});
+    const step=dir==='left'||dir==='up'?-1:1;
+    const pass=[0,.02,.5,1].every((t,i)=>positions[i]-positions[0]===step*pitch*Math.floor(t*speed));
+    results.push({dir,pitch,speed,device:!!device,positions,pass});timeline.destroy();
+  }
+  const {session,timeline}=setup('left',6,50);
+  timeline.seek(0);const x=position(false),start=performance.now(),frames=[];
+  const preview=timeline.onPreview;
+  timeline.onPreview=time=>{
+    preview(time);
+    frames.push({wall:(performance.now()-start)/1000,playhead:time,visibility:document.visibilityState,
+      columns:time<1.25?(x-position(false))/6:null});
+  };
+  timeline.togglePlay();
+  await new Promise(resolve=>setTimeout(resolve,2150));
+  timeline.pause();
+  results.push({ticks:frames.length,maxGap:Math.max(...frames.map((f,i)=>f.wall-(frames[i-1]?.wall||0))),
+    nearest:frames.reduce((a,b)=>!a||Math.abs(b.wall-1)<Math.abs(a.wall-1)?b:a,null),last:frames.at(-1)});
+  timeline.destroy();
+  session.program.loop=false;
+  const blobs=new Map();
+  for(const fps of [25,50,60,120]){
+    const data=await exportProgramGif(session.program,{fps,end:1.2,bitmapFonts:[font]});
+    blobs.set(fps,new Blob([data],{type:'image/gif'}));
+    const decoder=new ImageDecoder({data,type:'image/gif'});
+    await decoder.tracks.ready;
+    const xs=[],durations={},rate=Math.min(fps,100);
+    for(let i=0;i<decoder.tracks.selectedTrack.frameCount;i++){
+      const {image}=await decoder.decode({frameIndex:i});
+      const ms=image.duration/1000;durations[ms]=(durations[ms]||0)+1;
+      ctx.drawImage(image,0,0);image.close();xs.push(position(false));
+    }
+    decoder.close();
+    const pass=xs.length===rate*1.2 && xs.every((pos,i)=>xs[0]-pos===6*Math.floor(50*i/rate));
+    results.push({fps,frames:xs.length,durations,columnsAtOneSecond:(xs[0]-xs[rate])/6,pass});
+  }
+  const button=document.querySelector('#replay'),rows=document.querySelector('#rows'),clock=document.querySelector('output');
+  let timer;
+  button.disabled=false;
+  button.onclick=()=>{
+    for(const img of rows.querySelectorAll('img'))URL.revokeObjectURL(img.src);
+    rows.replaceChildren();
+    const ruler=document.createElement('div');ruler.style.cssText='display:flex;justify-content:space-between;width:430px;margin:8px 0;font:14px monospace';
+    for(let k=0;k<=60;k+=10){const label=document.createElement('span');label.textContent=k;ruler.append(label)}
+    rows.append(ruler);
+    for(const [fps,blob] of blobs){
+      const line=document.createElement('div'),img=new Image();
+      img.src=URL.createObjectURL(blob);img.alt=fps+' fps';
+      // Crop to the moving LED row and flip horizontally for a left-to-right ruler.
+      img.style.cssText='width:430px;height:32px;object-fit:fill;object-view-box:inset(36px 382px 36px 22px);transform:scaleX(-1);image-rendering:pixelated';
+      line.append(img,' '+fps+' fps');rows.append(line);
+    }
+    const t=performance.now();
+    clearInterval(timer);timer=setInterval(()=>{const elapsed=(performance.now()-t)/1000;clock.value=elapsed.toFixed(2)+' s';if(elapsed>=13)clearInterval(timer)},20);
+  };
+}catch(e){results.push({error:String(e),stack:e.stack})}
+document.querySelector('#result').textContent=JSON.stringify(results);
+</script></html>

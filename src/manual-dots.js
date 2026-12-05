@@ -1,4 +1,4 @@
-const resetFields=['text','font','bitmapFontId','size','textScaleX','textScaleY','textSpacing','bitmapSpacing','bold','autoFit','italic','wrap','route','fit','cols','rows','dot','gapX','gapY','shape','boxWidth','boxHeight'];
+const resetFields=['text','font','bitmapFontId','size','textScaleX','textScaleY','textSpacing','bitmapSpacing','bold','boldLevel','autoFit','italic','wrap','route','fit','cols','rows','dot','gapX','gapY','shape','boxWidth','boxHeight'];
 export function manualSignature(region, bitmapFont=null) {
   const glyphs=bitmapFont ? [...new Set(region.text || '')].map(char=>[char,bitmapFont.glyphs?.[char]??null]) : null;
   return JSON.stringify([resetFields.map(key=>region[key]??null),glyphs]);
