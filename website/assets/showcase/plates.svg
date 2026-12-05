@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 340">
+  <defs>
+    <pattern id="squares" patternUnits="userSpaceOnUse" width="13" height="13"><path d="M3 3h4v4H3z" fill="currentColor" opacity=".42"/></pattern>
+    <g id="station"><circle r="7" fill="var(--paper,#23332b)" stroke="currentColor" stroke-width="2.5"/></g>
+  </defs>
+  <symbol id="route-planner" viewBox="0 0 600 340">
+    <g fill="none" stroke="currentColor" opacity=".18" stroke-width="1.6"><path d="M25 69h210l45 45h236l53-50M22 128h156l65 66h150l70-70h105M20 242h102l48 49h192l43-43h169M72 25v258m72-264v299m91-306v73m2 128v96m93-282v275m122-282v275m82-240v221"/><path d="m41 22 187 185 71 67h270" stroke-dasharray="5 5"/></g>
+    <path d="M55 234h95l83-84h108l78-78h122" fill="none" stroke="currentColor" stroke-width="8" stroke-linejoin="round"/>
+    <g><use href="#station" x="55" y="234"/><use href="#station" x="151" y="234"/><use href="#station" x="233" y="150"/><use href="#station" x="296" y="150"/><use href="#station" x="381" y="109"/><use href="#station" x="480" y="72"/><use href="#station" x="541" y="72"/></g>
+    <g fill="currentColor" font-family="monospace" font-size="13"><text x="45" y="263">A / 01</text><text x="503" y="48">B / 07</text></g>
+  </symbol>
+  <symbol id="announcements" viewBox="0 0 600 340">
+    <g stroke="currentColor" opacity=".25" fill="none"><path d="M25 90h550M25 160h550M25 230h550" stroke-dasharray="4 7"/><path d="M30 270h540"/></g>
+    <g stroke="currentColor" stroke-width="6"><path d="M38 152v16m13-23v30m13-39v48m13-65v82m13-108v136m13-106v78m13-55v30m13-22v14m13-25v36m13-51v66m13-83v104m13-128v151m13-124v99m13-77v54m13-41v29m13-23v14m13-31v48m13-67v86m13-117v147m13-179v212m13-169v126m13-99v72m13-59v45m13-32v18m13-16v16m13-25v34m13-51v66m13-84v104m13-126v146m13-121v98m13-79v61m13-49v36m13-26v16m13-18v20m13-32v44m13-61v77m13-61v44m13-34v22m13-17v13m13-11v8"/></g>
+    <g fill="currentColor" font-family="monospace" font-size="12"><text x="27" y="292">00:00</text><text x="273" y="292">00:03</text><text x="530" y="292">00:06</text></g>
+  </symbol>
+  <symbol id="stop-signs" viewBox="0 0 600 340">
+    <g fill="none" stroke="currentColor" opacity=".25" stroke-dasharray="4 6"><path d="M30 42h540M30 285h540M125 17v292M475 17v292"/></g>
+    <g stroke="currentColor" fill="none"><path d="M117 36h362v226H117z" stroke-width="3"/><path d="M127 47h342v52H127z" fill="currentColor" opacity=".13"/><path d="M117 108h362M117 159h362M117 209h362M161 108v154M139 262v43h12v-43m294 0v43h12v-43" stroke-width="2"/><path d="M175 135h163m-163 49h205m-205 49h138" stroke-width="3"/></g>
+    <g fill="currentColor"><path d="M135 125h13v19h-13zm0 49h13v19h-13zm0 49h13v19h-13z"/><path d="M400 131h35v-5l12 9-12 9v-5h-35zm0 49h35v-5l12 9-12 9v-5h-35zm0 49h35v-5l12 9-12 9v-5h-35z"/></g>
+    <text x="144" y="83" font-family="sans-serif" font-size="26" font-weight="700" fill="currentColor">公交站</text><text x="368" y="79" font-family="monospace" font-size="14" fill="currentColor">BUS STOP</text>
+  </symbol>
+  <symbol id="line-maps" viewBox="0 0 600 340">
+    <g fill="none" stroke="currentColor" stroke-linejoin="round"><path d="M45 246h80l78-78h164l88-88h100" stroke-width="8"/><path d="M78 69h99l98 99v66l57 57h175" stroke-width="5" opacity=".66"/><path d="M88 284h115l86-87h124l97 59h49" opacity=".4" stroke-width="4" stroke-dasharray="7 3"/></g>
+    <g><use href="#station" x="45" y="246"/><use href="#station" x="125" y="246"/><use href="#station" x="203" y="168"/><use href="#station" x="367" y="168"/><use href="#station" x="455" y="80"/><use href="#station" x="555" y="80"/><use href="#station" x="78" y="69"/><use href="#station" x="177" y="69"/><use href="#station" x="332" y="291"/><use href="#station" x="433" y="291"/><use href="#station" x="507" y="291"/></g>
+    <g stroke="currentColor" fill="var(--paper,#23332b)" stroke-width="3"><circle cx="275" cy="168" r="14"/><circle cx="275" cy="168" r="7"/></g>
+    <g fill="currentColor" font-family="monospace" font-size="13"><text x="42" y="225">01</text><text x="75" y="48">02</text><text x="295" y="148">TRANSFER</text></g>
+  </symbol>
+</svg>
